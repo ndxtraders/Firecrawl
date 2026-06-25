@@ -22,6 +22,121 @@ type Document struct {
 	Warning        string                   `json:"warning,omitempty"`
 	ChangeTracking map[string]interface{}   `json:"changeTracking,omitempty"`
 	Branding       map[string]interface{}   `json:"branding,omitempty"`
+	Product        *ProductProfile          `json:"product,omitempty"`
+	Menu           *MenuProfile             `json:"menu,omitempty"`
+}
+
+// ProductProfile represents structured product data extracted from a page
+// via the `product` scrape format.
+type ProductProfile struct {
+	Title         string               `json:"title"`
+	Brand         string               `json:"brand,omitempty"`
+	Category      string               `json:"category,omitempty"`
+	URL           string               `json:"url"`
+	Description   string               `json:"description,omitempty"`
+	Variants      []ProductVariant     `json:"variants,omitempty"`
+}
+
+// ProductImage is a single product image.
+type ProductImage struct {
+	URL string `json:"url"`
+	Alt string `json:"alt,omitempty"`
+}
+
+// ProductPrice represents a price for a product or variant.
+type ProductPrice struct {
+	Amount    float64 `json:"amount"`
+	Currency  string  `json:"currency,omitempty"`
+	Formatted string  `json:"formatted,omitempty"`
+}
+
+// ProductAvailability represents stock availability for a product or variant.
+type ProductAvailability struct {
+	InStock bool   `json:"inStock"`
+	Text    string `json:"text,omitempty"`
+}
+
+// ProductSale represents sale information for a product variant.
+type ProductSale struct {
+	OriginalPrice ProductPrice `json:"originalPrice"`
+}
+
+// ProductVariant represents a single purchasable variant of a product.
+type ProductVariant struct {
+	ID           string              `json:"id,omitempty"`
+	SKU          string              `json:"sku,omitempty"`
+	Title        string              `json:"title,omitempty"`
+	Values       map[string]any      `json:"values,omitempty"`
+	Price        *ProductPrice       `json:"price,omitempty"`
+	Sale         *ProductSale        `json:"sale,omitempty"`
+	Availability ProductAvailability `json:"availability"`
+	Images       []ProductImage      `json:"images,omitempty"`
+}
+
+// MenuProfile represents structured menu data extracted from a page
+// via the `menu` scrape format.
+type MenuProfile struct {
+	IsMenu     bool          `json:"isMenu"`
+	Confidence float64       `json:"confidence"`
+	Merchant   MenuMerchant  `json:"merchant"`
+	Currency   string        `json:"currency,omitempty"`
+	Sections   []MenuSection `json:"sections,omitempty"`
+	SourceURL  string        `json:"sourceUrl"`
+}
+
+// MenuMerchant represents the merchant a menu belongs to.
+type MenuMerchant struct {
+	Name     string      `json:"name"`
+	Type     string      `json:"type,omitempty"`
+	Location interface{} `json:"location,omitempty"`
+}
+
+// MenuSection represents an ordered grouping of menu items.
+type MenuSection struct {
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description,omitempty"`
+	Items       []MenuItem `json:"items,omitempty"`
+}
+
+// MenuItem represents a single item on a menu.
+type MenuItem struct {
+	ID           string              `json:"id"`
+	Name         string              `json:"name"`
+	Description  string              `json:"description,omitempty"`
+	Images       []MenuImage         `json:"images,omitempty"`
+	Price        *MenuPrice          `json:"price,omitempty"`
+	Availability MenuAvailability    `json:"availability"`
+	Dietary      []string            `json:"dietary,omitempty"`
+	Calories     *float64            `json:"calories,omitempty"`
+	OptionGroups []interface{}       `json:"optionGroups,omitempty"`
+	Identifiers  MenuItemIdentifiers `json:"identifiers"`
+	URL          string              `json:"url,omitempty"`
+	SourceURL    string              `json:"sourceUrl"`
+}
+
+// MenuImage is a single menu item image.
+type MenuImage struct {
+	URL string `json:"url"`
+	Alt string `json:"alt,omitempty"`
+}
+
+// MenuPrice represents a price for a menu item.
+type MenuPrice struct {
+	Amount    float64 `json:"amount"`
+	Currency  string  `json:"currency,omitempty"`
+	Formatted string  `json:"formatted,omitempty"`
+}
+
+// MenuAvailability represents stock availability for a menu item.
+type MenuAvailability struct {
+	InStock bool   `json:"inStock"`
+	Text    string `json:"text,omitempty"`
+}
+
+// MenuItemIdentifiers holds merchant-specific identifiers for a menu item.
+type MenuItemIdentifiers struct {
+	MerchantItemID string `json:"merchantItemId,omitempty"`
 }
 
 // PaperResult represents a ranked research paper result.
@@ -221,6 +336,36 @@ type MapData struct {
 type MonitorSchedule struct {
 	Cron     string `json:"cron"`
 	Timezone string `json:"timezone,omitempty"`
+}
+
+// MonitorSearchTarget is a search monitor target. It is one variant of the
+// monitor target union (alongside scrape and crawl targets) used in the
+// Targets field of monitor requests and the Monitor struct.
+type MonitorSearchTarget struct {
+	ID             string   `json:"id,omitempty"`
+	Type           string   `json:"type"`
+	Queries        []string `json:"queries"`
+	SearchWindow   string   `json:"searchWindow,omitempty"`
+	IncludeDomains []string `json:"includeDomains,omitempty"`
+	ExcludeDomains []string `json:"excludeDomains,omitempty"`
+	MaxResults     *int     `json:"maxResults,omitempty"`
+}
+
+// MonitorSearchTargetResult is the per-target result for a search target on a
+// monitor check. It is one variant of the monitor target-result union
+// (alongside scrape and crawl results) found in a check's TargetResults.
+type MonitorSearchTargetResult struct {
+	TargetID        string   `json:"targetId"`
+	Type            string   `json:"type"`
+	SearchCompleted *bool    `json:"searchCompleted,omitempty"`
+	ResultCount     *int     `json:"resultCount,omitempty"`
+	Matches         *int     `json:"matches,omitempty"`
+	Summary         string   `json:"summary,omitempty"`
+	JudgeDegraded   *bool    `json:"judgeDegraded,omitempty"`
+	DegradedReason  *string  `json:"degradedReason,omitempty"`
+	SearchCredits   *float64 `json:"searchCredits,omitempty"`
+	JudgeCredits    *float64 `json:"judgeCredits,omitempty"`
+	ResultsJudged   *int     `json:"resultsJudged,omitempty"`
 }
 
 // MonitorCreateRequest creates a scheduled monitor.

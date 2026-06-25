@@ -503,6 +503,7 @@ export async function scrapeURLWithIndex(
   const doc = await getIndexFromGCS(
     id + ".json",
     meta.logger.child({ module: "index", method: "getIndexFromGCS" }),
+    { indexCreatedAt: selectedRow.created_at },
   );
   if (!doc) {
     if (servedFromCache) {
