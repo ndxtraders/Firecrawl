@@ -7,7 +7,8 @@ export async function fetchMenu(
   meta: Meta,
   document: Document,
 ): Promise<Document> {
-  if (!hasFormatOfType(meta.options.formats, "menu")) {
+  const menuFormat = hasFormatOfType(meta.options.formats, "menu");
+  if (!menuFormat) {
     return document;
   }
 
@@ -39,6 +40,61 @@ export async function fetchMenu(
     meta.rewrittenUrl ??
     meta.url;
 
+  // When `modifiers` is opted in, the fire-engine layer ran an in-session capture action whose
+  // result lands in document.actions.javascriptReturns as a `menu-modifiers` envelope:
+  // `{ source, items: { [merchantItemId]: rawPayload } }`. Forward it to the service, which parses
+  // and merges the option groups by merchant item id. Absent/malformed capture -> a normal request.
+  let modifierPayloads:
+    | { source: string; items: Record<string, unknown> }
+    | undefined;
+  if (menuFormat.modifiers) {
+    // Mirror deriveBrandingFromActions. fire-engine wraps an object return from the capture action
+    // as `{ type: "object", value: <envelope> }`, where <envelope> is our
+    // `{ type: "menu-modifiers", value: { source, items } }`; some engine versions surface the
+    // envelope directly. Handle both, then splice it out so the raw per-item payloads never leak
+    // into the user-facing response.
+    const returns = document.actions?.javascriptReturns ?? [];
+    const idx = returns.findIndex(
+      r =>
+        (r.type === "object" &&
+          (r.value as { type?: unknown } | undefined)?.type ===
+            "menu-modifiers") ||
+        r.type === "menu-modifiers",
+    );
+    if (idx !== -1) {
+      const entry = returns[idx];
+      const envelope = (
+        entry.type === "object" ? (entry.value as unknown) : entry
+      ) as { value?: unknown } | undefined;
+      const captured = envelope?.value as
+        | { source?: unknown; items?: unknown; error?: unknown }
+        | undefined;
+      returns.splice(idx, 1);
+      if (
+        captured &&
+        typeof captured.source === "string" &&
+        captured.items &&
+        typeof captured.items === "object" &&
+        !Array.isArray(captured.items)
+      ) {
+        modifierPayloads = {
+          source: captured.source,
+          items: captured.items as Record<string, unknown>,
+        };
+      } else {
+        // Best-effort feature: an empty/malformed capture is a graceful degradation, not an
+        // anomaly. Log at debug so it does not spam at scale; the item just gets no optionGroups.
+        meta.logger.debug(
+          "menu modifiers requested but capture payload was empty/malformed",
+        );
+      }
+    } else {
+      meta.logger.debug(
+        "menu modifiers requested but no capture payload found",
+      );
+    }
+  }
+
   const response = await fetch(
     `${config.MENU_EXTRACTION_SERVICE_URL}/v1/scrape-menu`,
     {
@@ -48,6 +104,7 @@ export async function fetchMenu(
         html: document.rawHtml,
         url,
         title: document.metadata.title ?? undefined,
+        ...(modifierPayloads ? { modifierPayloads } : {}),
       }),
     },
   );
